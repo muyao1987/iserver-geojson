@@ -33,7 +33,7 @@ import * as iserverGeojson from 'iserver-geojson'
 ### 转 GeoJSON 示例：
 
 ```js 
-iserverGeojson.toGeoJSON() 
+let geojson = iserverGeojson.toGeoJSON(features)
 
 
 ```
