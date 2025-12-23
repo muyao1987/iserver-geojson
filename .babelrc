@@ -1,0 +1,14 @@
+{
+  "presets": [
+    [
+      "@babel/env",
+      {
+        "modules": false,
+        "targets": {
+          "chrome": "80",
+          "node": "14"
+        }
+      }
+    ]
+  ]
+}

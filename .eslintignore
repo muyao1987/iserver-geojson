@@ -1,0 +1,17 @@
+
+*.sh
+node_modules
+*.md
+*.woff
+*.less
+*.css
+*.ttf
+.vscode
+.idea
+dist
+.husky
+.local
+/bin
+Dockerfile
+/src/const/Version.*
+/src/plugins/mars3d-tdt/lib/
