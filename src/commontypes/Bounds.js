@@ -1,10 +1,10 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { Size } from "./Size"
-import { Pixel } from "./Pixel"
-import { LonLat } from "./LonLat"
-import { Util } from "./Util"
+import { Size } from "./Size.js"
+import { Pixel } from "./Pixel.js"
+import { LonLat } from "./LonLat.js"
+import { Util } from "./Util.js"
 
 /**
  * @class Bounds

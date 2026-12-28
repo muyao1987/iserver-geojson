@@ -2,7 +2,7 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { Format } from "./Format"
+import { Format } from "./Format.js"
 
 /**
  * @class JSONFormat
@@ -58,7 +58,7 @@ export class JSONFormat extends Format {
      * @description 判断浏览器是否原生支持 JSON 格式数据。
      */
     this.nativeJSON = (function () {
-      return !!(window.JSON && typeof JSON.parse === "function" && typeof JSON.stringify === "function")
+      return typeof JSON !== "undefined" && typeof JSON.parse === "function" && typeof JSON.stringify === "function"
     })()
 
     this.CLASS_NAME = "SuperMap.Format.JSON"

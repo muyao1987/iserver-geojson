@@ -1,6 +1,6 @@
 {
   "name": "iserver-geojson",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "超图iserver服务返回的json转为geojson工具类",
   "main": "src/index.js",
   "exports": {

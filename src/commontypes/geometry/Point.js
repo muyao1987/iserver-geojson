@@ -1,9 +1,9 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { Geometry } from "../Geometry"
-import { Bounds } from "../Bounds"
-import { Util } from "../Util"
+import { Geometry } from "../Geometry.js"
+import { Bounds } from "../Bounds.js"
+import { Util } from "../Util.js"
 
 /**
  * @class GeometryPoint

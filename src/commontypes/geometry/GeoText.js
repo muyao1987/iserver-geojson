@@ -1,13 +1,13 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { Geometry } from "../Geometry"
-import { Bounds } from "../Bounds"
-import { Util } from "../Util"
-import { Point } from "./Point"
-import "./LineString"
-import "../Pixel"
-import "../LonLat"
+import { Geometry } from "../Geometry.js"
+import { Bounds } from "../Bounds.js"
+import { Util } from "../Util.js"
+import { Point } from "./Point.js"
+import "./LineString.js"
+import "../Pixel.js"
+import "../LonLat.js"
 
 /**
  * @class GeometryGeoText
@@ -52,7 +52,7 @@ export class GeoText extends Geometry {
       h: null,
       w: null
     }
-    this.element = document.createElement("span")
+    this.element = typeof document !== "undefined" ? document.createElement("span") : null
     this.CLASS_NAME = "SuperMap.Geometry.GeoText"
     this.geometryType = "GeoText"
   }

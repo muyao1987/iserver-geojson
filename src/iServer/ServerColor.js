@@ -59,19 +59,19 @@ export class ServerColor {
     }
     const color = new ServerColor()
     let red = 255
-    if (jsonObject.red !== null) {
+    if (jsonObject.red !== null && jsonObject.red !== undefined) {
       red = Number(jsonObject.red)
     }
     color.red = red
 
     let green = 0
-    if (jsonObject.green !== null) {
+    if (jsonObject.green !== null && jsonObject.green !== undefined) {
       green = Number(jsonObject.green)
     }
     color.green = green
 
     let blue = 0
-    if (jsonObject.blue !== null) {
+    if (jsonObject.blue !== null && jsonObject.blue !== undefined) {
       blue = Number(jsonObject.blue)
     }
     color.blue = blue

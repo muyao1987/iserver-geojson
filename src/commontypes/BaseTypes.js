@@ -2,7 +2,7 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { Util } from "./Util"
+import { Util } from "./Util.js"
 
 /**
  * @function inherit
@@ -57,7 +57,7 @@ export function mixinExt(...mixins) {
       const key = ownKeys[index]
       if (key !== "constructor" && key !== "prototype" && key !== "name" && key !== "length") {
         const desc = Object.getOwnPropertyDescriptor(source, key)
-        if (window.ActiveXObject) {
+        if (typeof window !== "undefined" && window.ActiveXObject) {
           Object.defineProperty(target, key, desc || {})
         } else {
           Object.defineProperty(target, key, desc)
@@ -164,7 +164,7 @@ export let StringExt = {
    */
   format: function (template, context, args) {
     if (!context) {
-      context = window
+      context = typeof window !== "undefined" ? window : {}
     }
 
     // Example matching:
@@ -375,7 +375,7 @@ export let FunctionExt = {
    */
   bindAsEventListener: function (func, object) {
     return function (event) {
-      return func.call(object, event || window.event)
+      return func.call(object, event || (typeof window !== "undefined" ? window.event : undefined))
     }
   },
 

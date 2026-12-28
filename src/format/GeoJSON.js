@@ -1,20 +1,75 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { Vector } from "../commontypes/Vector"
-import { Util } from "../commontypes/Util"
-import { Bounds } from "../commontypes/Bounds"
-import { Collection } from "../commontypes/geometry/Collection"
-import { JSONFormat } from "./JSON"
-import { Point } from "../commontypes/geometry/Point"
-import { MultiPoint } from "../commontypes/geometry/MultiPoint"
-import { LineString } from "../commontypes/geometry/LineString"
-import { MultiLineString } from "../commontypes/geometry/MultiLineString"
-import { LinearRing } from "../commontypes/geometry/LinearRing"
-import { Polygon } from "../commontypes/geometry/Polygon"
-import { MultiPolygon } from "../commontypes/geometry/MultiPolygon"
+import { Vector } from "../commontypes/Vector.js"
+import { Util } from "../commontypes/Util.js"
+import { Bounds } from "../commontypes/Bounds.js"
+import { Collection } from "../commontypes/geometry/Collection.js"
+import { JSONFormat } from "./JSON.js"
+import { Point } from "../commontypes/geometry/Point.js"
+import { MultiPoint } from "../commontypes/geometry/MultiPoint.js"
+import { LineString } from "../commontypes/geometry/LineString.js"
+import { MultiLineString } from "../commontypes/geometry/MultiLineString.js"
+import { LinearRing } from "../commontypes/geometry/LinearRing.js"
+import { Polygon } from "../commontypes/geometry/Polygon.js"
+import { MultiPolygon } from "../commontypes/geometry/MultiPolygon.js"
 
-import { ServerGeometry } from "../iServer/ServerGeometry"
+import { ServerGeometry } from "../iServer/ServerGeometry.js"
+
+const GEOMETRY_TYPE_INFO = {
+  point: { extractor: "point", type: "Point" },
+  pointeps: { extractor: "point", type: "Point" },
+  multipoint: { extractor: "multipoint", type: "MultiPoint" },
+  linestring: { extractor: "linestring", type: "LineString" },
+  line: { extractor: "linestring", type: "LineString" },
+  linearring: { extractor: "linestring", type: "LineString" },
+  lineps: { extractor: "linestring", type: "LineString" },
+  lineeps: { extractor: "linestring", type: "LineString" },
+  multilinestring: { extractor: "multilinestring", type: "MultiLineString" },
+  linem: { extractor: "multilinestring", type: "MultiLineString" },
+  polygon: { extractor: "polygon", type: "Polygon" },
+  region: { extractor: "polygon", type: "Polygon" },
+  regioneps: { extractor: "polygon", type: "Polygon" },
+  multipolygon: { extractor: "multipolygon", type: "MultiPolygon" },
+  text: { extractor: "text", type: "Point" },
+  collection: { extractor: "collection", type: "GeometryCollection" },
+  geometrycollection: { extractor: "collection", type: "GeometryCollection" },
+  box: { extractor: "box", type: "Polygon" },
+  rectangle: { extractor: "rectangle", type: "Polygon" },
+  geotext: { extractor: "geotext", type: "Point" }
+}
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key)
+}
+
+function setProperty(obj, key, value) {
+  if (key === "__proto__") {
+    Object.defineProperty(obj, key, {
+      value: value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    })
+  } else {
+    obj[key] = value
+  }
+}
+
+function isGeometryObject(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return false
+  }
+  if (input.geometry && typeof input.geometry === "object") {
+    return false
+  }
+  return (
+    (hasOwn(input, "parts") && hasOwn(input, "points")) ||
+    hasOwn(input, "geoParts") ||
+    hasOwn(input, "geometryType") ||
+    (hasOwn(input, "type") && (hasOwn(input, "points") || hasOwn(input, "coordinates")))
+  )
+}
 
 /**
  * @class GeoJSONFormat
@@ -184,21 +239,29 @@ export class GeoJSON extends JSONFormat {
        * @returns {Object} 一个表示点的对象。
        */
       feature: function (feature) {
-        const geom = this.extract.geometry.apply(this, [feature.geometry])
+        if (!feature) {
+          return {
+            type: "Feature",
+            properties: {},
+            geometry: null
+          }
+        }
+        const sourceGeometry = feature.geometry
+        const geom = this.extract.geometry.apply(this, [sourceGeometry])
         const json = {
           type: "Feature",
-          properties: this.createAttributes(feature),
+          properties: this.createAttributes(feature) || {},
           geometry: geom
         }
 
-        if (feature.geometry && feature.geometry.type === "TEXT") {
-          json.properties.texts = feature.geometry.texts
-          json.properties.textStyle = feature.geometry.textStyle
+        if (sourceGeometry && sourceGeometry.type === "TEXT") {
+          json.properties.texts = sourceGeometry.texts
+          json.properties.textStyle = sourceGeometry.textStyle
         }
-        if (feature.fid) {
+        if (feature.fid !== undefined && feature.fid !== null && feature.fid !== "") {
           json.id = feature.fid
         }
-        if (feature.ID) {
+        if (feature.ID !== undefined && feature.ID !== null && feature.ID !== "") {
           json.id = feature.ID
         }
         return json
@@ -214,33 +277,58 @@ export class GeoJSON extends JSONFormat {
         if (geometry == null) {
           return null
         }
-        if (!geometry.parts && geometry.points) {
-          geometry.parts = [geometry.points.length]
+        let geo = geometry
+        if (!hasOwn(geometry, "geometryType")) {
+          const rawType = String(geometry.type || "").toUpperCase()
+          let normalized = geometry
+          if (!geometry.parts && Array.isArray(geometry.points) && geometry.points.length) {
+            let parts = null
+            if (rawType === "POINT" || rawType === "POINTEPS") {
+              parts = new Array(geometry.points.length).fill(1)
+            } else if (
+              rawType === "LINE" ||
+              rawType === "LINEM" ||
+              rawType === "LINEPS" ||
+              rawType === "LINEEPS" ||
+              rawType === "REGION" ||
+              rawType === "REGIONEPS" ||
+              rawType === "TEXT"
+            ) {
+              parts = [geometry.points.length]
+            }
+            if (parts) {
+              normalized = Object.assign({}, geometry, { parts: parts })
+            }
+          }
+          const converted = new ServerGeometry(normalized).toGeometry()
+          geo = converted || normalized
         }
-        const geo = geometry.hasOwnProperty("geometryType") ? geometry : new ServerGeometry(geometry).toGeometry() || geometry
-        let geometryType = geo.geometryType || geo.type
-
-        if (geometryType === "LinearRing") {
-          geometryType = "LineString"
+        const geometryType = geo.geometryType || geo.type
+        if (!geometryType) {
+          return null
         }
-        if (geometryType === "LINEM") {
-          geometryType = "MultiLineString"
+        const info = GEOMETRY_TYPE_INFO[String(geometryType).toLowerCase()]
+        if (!info) {
+          return null
         }
-        const data = this.extract[geometryType.toLowerCase()].apply(this, [geo])
-        geometryType = geometryType === "TEXT" ? "Point" : geometryType
-        let json
-        if (geometryType === "Collection") {
-          json = {
+        const extractor = this.extract[info.extractor]
+        if (typeof extractor !== "function") {
+          return null
+        }
+        const data = extractor.apply(this, [geo])
+        if (data == null) {
+          return null
+        }
+        if (info.type === "GeometryCollection") {
+          return {
             type: "GeometryCollection",
             geometries: data
           }
-        } else {
-          json = {
-            type: geometryType,
-            coordinates: data
-          }
         }
-        return json
+        return {
+          type: info.type,
+          coordinates: data
+        }
       },
 
       /**
@@ -250,9 +338,26 @@ export class GeoJSON extends JSONFormat {
        * @returns {Array} 一个表示一个点的坐标组。
        */
       point: function (point) {
+        if (!point) {
+          return null
+        }
         const p = [point.x, point.y]
         for (const name in point) {
-          if (name !== "x" && name !== "y" && point[name] !== null && !isNaN(point[name])) {
+          if (
+            name !== "x" &&
+            name !== "y" &&
+            name !== "id" &&
+            name !== "SRID" &&
+            name !== "type" &&
+            name !== "CLASS_NAME" &&
+            name !== "geometryType" &&
+            name !== "parent" &&
+            name !== "bounds" &&
+            name !== "element" &&
+            point[name] !== null &&
+            typeof point[name] !== "object" &&
+            !isNaN(point[name])
+          ) {
             p.push(point[name])
           }
         }
@@ -266,7 +371,48 @@ export class GeoJSON extends JSONFormat {
        * @returns {Array} 一个表示一个点的坐标组。
        */
       text: function (geo) {
+        if (!geo || !geo.points || !geo.points[0]) {
+          return null
+        }
         return [geo.points[0].x, geo.points[0].y]
+      },
+
+      /**
+       * @function GeoJSONFormat.extract.geotext
+       * @description 从客户端文本几何对象中返回一个坐标组。
+       * @param {Object} geo - 客户端文本几何对象。
+       * @returns {Array} 一个表示点的坐标组。
+       */
+      geotext: function (geo) {
+        return [geo.x, geo.y]
+      },
+
+      /**
+       * @function GeoJSONFormat.extract.rectangle
+       * @description 从客户端矩形对象中返回一组线环。
+       * @param {Object} geo - 客户端矩形对象。
+       * @returns {Array} 一组表示面的线环。
+       */
+      rectangle: function (geo) {
+        if (!geo) {
+          return null
+        }
+        const x = Number(geo.x)
+        const y = Number(geo.y)
+        const width = Number(geo.width)
+        const height = Number(geo.height)
+        if (![x, y, width, height].every(Number.isFinite)) {
+          return null
+        }
+        return [
+          [
+            [x, y],
+            [x + width, y],
+            [x + width, y + height],
+            [x, y + height],
+            [x, y]
+          ]
+        ]
       },
 
       /**
@@ -347,10 +493,13 @@ export class GeoJSON extends JSONFormat {
        * @returns {Array} 一组表示几何要素集合的几何要素数组。
        */
       collection: function (collection) {
-        const len = collection.components.length
-        const array = new Array(len)
-        for (let i = 0; i < len; ++i) {
-          array[i] = this.extract.geometry.apply(this, [collection.components[i]])
+        const components = collection.components || []
+        const array = []
+        for (let i = 0; i < components.length; ++i) {
+          const item = this.extract.geometry.apply(this, [components[i]])
+          if (item) {
+            array.push(item)
+          }
         }
         return array
       }
@@ -412,6 +561,10 @@ export class GeoJSON extends JSONFormat {
               }
               break
             case "FeatureCollection":
+              if (!Util.isArray(obj.features)) {
+                results = []
+                break
+              }
               for (let i = 0, len = obj.features.length; i < len; ++i) {
                 try {
                   results.push(this.parseFeature(obj.features[i]))
@@ -476,33 +629,51 @@ export class GeoJSON extends JSONFormat {
    * @returns {GeoJSONObject}  GeoJSON 对象。
    */
   toGeoJSON(obj) {
+    if (obj === null || obj === undefined) {
+      return {
+        type: "FeatureCollection",
+        features: []
+      }
+    }
+    if (typeof obj === "string") {
+      obj = JSON.parse(obj)
+      if (obj === null || obj === undefined) {
+        return {
+          type: "FeatureCollection",
+          features: []
+        }
+      }
+    }
     let geojson = {
       type: null
     }
     if (Util.isArray(obj)) {
       geojson.type = "FeatureCollection"
-      const numFeatures = obj.length
-      geojson.features = new Array(numFeatures)
-      for (let i = 0; i < numFeatures; ++i) {
+      geojson.features = []
+      for (let i = 0; i < obj.length; ++i) {
         const element = obj[i]
-        if (isGeometry(element)) {
+        if (element === null || element === undefined || typeof element !== "object") {
+          continue
+        }
+        if (isGeometryObject(element)) {
           const feature = {}
           feature.geometry = element
-          geojson.features[i] = this.extract.feature.apply(this, [feature])
+          geojson.features.push(this.extract.feature.apply(this, [feature]))
         } else {
-          geojson.features[i] = this.extract.feature.apply(this, [element])
+          geojson.features.push(this.extract.feature.apply(this, [element]))
         }
       }
-    } else if (isGeometry(obj)) {
+    } else if (typeof obj === "object" && isGeometryObject(obj)) {
       const feature = {}
       feature.geometry = obj
       geojson = this.extract.feature.apply(this, [feature])
-    } else {
+    } else if (typeof obj === "object") {
       geojson = this.extract.feature.apply(this, [obj])
-    }
-
-    function isGeometry(input) {
-      return (input.hasOwnProperty("parts") && input.hasOwnProperty("points")) || input.hasOwnProperty("geoParts")
+    } else {
+      return {
+        type: "FeatureCollection",
+        features: []
+      }
     }
 
     return geojson
@@ -553,6 +724,9 @@ export class GeoJSON extends JSONFormat {
    * @returns {FeatureVector} 一个要素。
    */
   parseFeature(obj) {
+    if (!obj || typeof obj !== "object") {
+      return null
+    }
     let geometry
     const attributes = obj.properties ? obj.properties : {}
     const bbox = (obj.geometry && obj.geometry.bbox) || obj.bbox
@@ -566,8 +740,10 @@ export class GeoJSON extends JSONFormat {
     if (bbox) {
       feature.bounds = Bounds.fromArray(bbox)
     }
-    if (obj.id) {
-      feature.geometry.id = obj.id
+    if (obj.id !== undefined && obj.id !== null && obj.id !== "") {
+      if (feature.geometry) {
+        feature.geometry.id = obj.id
+      }
       feature.fid = obj.id
     }
     return feature
@@ -586,24 +762,25 @@ export class GeoJSON extends JSONFormat {
     }
     let geometry
     if (obj.type == "GeometryCollection") {
-      // if (!Util.isArray(obj.geometries)) {
-      //   throw "GeometryCollection must have geometries array: " + obj
-      // }
+      if (!Util.isArray(obj.geometries)) {
+        return null
+      }
       const numGeom = obj.geometries.length
       const components = new Array(numGeom)
       for (let i = 0; i < numGeom; ++i) {
-        components[i] = this.parseGeometry([obj.geometries[i]])
+        components[i] = this.parseGeometry(obj.geometries[i])
       }
       geometry = new Collection(components)
     } else {
-      // if (!Util.isArray(obj.coordinates)) {
-      //   throw "Geometry must have coordinates array: " + obj
-      // }
-      // if (!this.parseCoords[obj.type.toLowerCase()]) {
-      //   throw "Unsupported geometry type: " + obj.type
-      // }
+      if (!obj.type || !Util.isArray(obj.coordinates)) {
+        return null
+      }
+      const parser = this.parseCoords[String(obj.type).toLowerCase()]
+      if (typeof parser !== "function") {
+        return null
+      }
       try {
-        geometry = this.parseCoords[obj.type.toLowerCase()].apply(this, [obj.coordinates])
+        geometry = parser.apply(this, [obj.coordinates])
       } catch (err) {
         // deal with bad coordinates
         throw err
@@ -644,19 +821,25 @@ export class GeoJSON extends JSONFormat {
   }
 
   _toiSevrerFeature(feature) {
-    const attributes = feature.attributes
+    if (!feature) {
+      return null
+    }
+    const attributes = feature.attributes || {}
     const attrNames = []
     const attrValues = []
     for (const attr in attributes) {
       attrNames.push(attr)
       attrValues.push(attributes[attr])
     }
+    const geometry = ServerGeometry.fromGeometry(feature.geometry)
     const newFeature = {
       fieldNames: attrNames,
       fieldValues: attrValues,
-      geometry: ServerGeometry.fromGeometry(feature.geometry)
+      geometry: geometry
     }
-    newFeature.geometry.id = feature.fid
+    if (geometry) {
+      geometry.id = feature.fid
+    }
     return newFeature
   }
 
@@ -668,20 +851,26 @@ export class GeoJSON extends JSONFormat {
     processFieldsAttributes(feature, attr)
     const exceptKeys = ["fieldNames", "fieldValues", "geometry", "stringID", "ID"]
     for (const key in feature) {
-      if (exceptKeys.indexOf(key) > -1) {
+      if (exceptKeys.indexOf(key) > -1 || !hasOwn(feature, key)) {
         continue
       }
-      attr[key] = feature[key]
+      setProperty(attr, key, feature[key])
     }
 
     function processFieldsAttributes(feature, attributes) {
-      if (!(feature.hasOwnProperty("fieldNames") && feature.hasOwnProperty("fieldValues"))) {
+      if (!(hasOwn(feature, "fieldNames") && hasOwn(feature, "fieldValues"))) {
         return
       }
       const names = feature.fieldNames
       const values = feature.fieldValues
-      for (const i in names) {
-        attributes[names[i]] = values[i]
+      if (!names) {
+        return
+      }
+      for (let i = 0; i < names.length; i++) {
+        if (names[i] === undefined || names[i] === null) {
+          continue
+        }
+        setProperty(attributes, String(names[i]), values ? values[i] : undefined)
       }
     }
 

@@ -2,8 +2,8 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { StringExt } from "./BaseTypes"
-import { Geometry } from "./Geometry"
+import { StringExt } from "./BaseTypes.js"
+import { Geometry } from "./Geometry.js"
 
 /**
  * @description 浏览器名称，依赖于 userAgent 属性，BROWSER_NAME 可以是空，或者以下浏览器：
@@ -34,7 +34,7 @@ const Browser = (function () {
   let device = "pc"
   let uaMatch
   // 以下进行测试
-  const ua = navigator.userAgent.toLowerCase()
+  const ua = typeof navigator !== "undefined" && navigator.userAgent ? navigator.userAgent.toLowerCase() : ""
   if (ua.indexOf("msie") > -1 || (ua.indexOf("trident") > -1 && ua.indexOf("rv") > -1)) {
     name = "msie"
     uaMatch = ua.match(/msie ([\d.]+)/) || ua.match(/rv:([\d.]+)/)
@@ -66,7 +66,7 @@ const Browser = (function () {
 const isSupportCanvas = (function () {
   let checkRes = true
   const broz = Browser
-  if (document.createElement("canvas").getContext) {
+  if (typeof document !== "undefined" && document.createElement("canvas").getContext) {
     if (broz.name === "firefox" && parseFloat(broz.version) < 5) {
       checkRes = false
     }
@@ -91,7 +91,7 @@ const isSupportCanvas = (function () {
  * @private
  */
 const IS_GECKO = (function () {
-  const ua = navigator.userAgent.toLowerCase()
+  const ua = typeof navigator !== "undefined" && navigator.userAgent ? navigator.userAgent.toLowerCase() : ""
   return ua.indexOf("webkit") === -1 && ua.indexOf("gecko") !== -1
 })()
 
@@ -163,7 +163,7 @@ const Util = {
        * is an instance of window.Event.
        */
 
-      const sourceIsEvt = typeof window.Event === "function" && source instanceof window.Event
+      const sourceIsEvt = typeof window !== "undefined" && typeof window.Event === "function" && source instanceof window.Event
 
       if (!sourceIsEvt && source.hasOwnProperty && source.hasOwnProperty("toString")) {
         destination.toString = source.toString
@@ -354,7 +354,7 @@ const Util = {
      * prototype object" when calling hawOwnProperty if the source object is an
      * instance of window.Event.
      */
-    const fromIsEvt = typeof window.Event === "function" && from instanceof window.Event
+    const fromIsEvt = typeof window !== "undefined" && typeof window.Event === "function" && from instanceof window.Event
 
     for (const key in from) {
       if (to[key] === undefined || (!fromIsEvt && from.hasOwnProperty && from.hasOwnProperty(key) && !to.hasOwnProperty(key))) {
@@ -485,7 +485,9 @@ const Util = {
    */
   getParameters: function (url) {
     // if no url specified, take it from the location bar
-    url = url === null || url === undefined ? window.location.href : url
+    if (url === null || url === undefined) {
+      url = typeof window !== "undefined" && window.location ? window.location.href : ""
+    }
 
     // parse out parameters portion of url string
     let paramsString = ""
@@ -632,6 +634,9 @@ const Util = {
   isInTheSameDomain: function (url) {
     if (!url) {
       return true
+    }
+    if (typeof document === "undefined" || !document.location) {
+      return false
     }
     let index = url.indexOf("//")
     const documentUrl = document.location.toString()
@@ -1025,6 +1030,12 @@ const Util = {
    * @returns {Object} 裁剪后的宽度，高度信息。
    */
   getTextBounds: function (style, text, element) {
+    if (typeof document === "undefined" || !document.body || !element) {
+      return {
+        textWidth: 0,
+        textHeight: 0
+      }
+    }
     document.body.appendChild(element)
     element.style.width = "auto"
     element.style.height = "auto"

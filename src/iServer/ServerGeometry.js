@@ -1,18 +1,18 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { Point } from "../commontypes/geometry/Point"
-import { MultiPoint } from "../commontypes/geometry/MultiPoint"
-import { LinearRing } from "../commontypes/geometry/LinearRing"
-import { LineString } from "../commontypes/geometry/LineString"
-import { MultiLineString } from "../commontypes/geometry/MultiLineString"
-import { Polygon } from "../commontypes/geometry/Polygon"
-import { MultiPolygon } from "../commontypes/geometry/MultiPolygon"
-import { Collection } from "../commontypes/geometry/Collection"
-import { Util } from "../commontypes/Util"
-import { GeometryType } from "./REST"
-import { ServerStyle } from "./ServerStyle"
-import { Route } from "./Route"
+import { Point } from "../commontypes/geometry/Point.js"
+import { MultiPoint } from "../commontypes/geometry/MultiPoint.js"
+import { LinearRing } from "../commontypes/geometry/LinearRing.js"
+import { LineString } from "../commontypes/geometry/LineString.js"
+import { MultiLineString } from "../commontypes/geometry/MultiLineString.js"
+import { Polygon } from "../commontypes/geometry/Polygon.js"
+import { MultiPolygon } from "../commontypes/geometry/MultiPolygon.js"
+import { Collection } from "../commontypes/geometry/Collection.js"
+import { Util } from "../commontypes/Util.js"
+import { GeometryType } from "./REST.js"
+import { ServerStyle } from "./ServerStyle.js"
+import { Route } from "./Route.js"
 
 /**
  * @class ServerGeometry
@@ -110,7 +110,10 @@ export class ServerGeometry {
   toGeometry() {
     const me = this
     const geoType = me.type
-    switch (geoType.toUpperCase()) {
+    if (!geoType) {
+      return null
+    }
+    switch (String(geoType).toUpperCase()) {
       case GeometryType.POINT:
         return me.toGeoPoint()
       case GeometryType.LINE:
@@ -128,6 +131,7 @@ export class ServerGeometry {
       case GeometryType.GEOCOMPOUND:
         return me.transformGeoCompound()
     }
+    return null
   }
 
   /**
@@ -140,19 +144,18 @@ export class ServerGeometry {
     const geoParts = me.parts || []
     const geoPoints = me.points || []
     const len = geoParts.length
-    if (len > 0) {
-      if (len === 1) {
-        return new Point(geoPoints[0].x, geoPoints[0].y)
-      } else {
-        const pointList = []
-        for (let i = 0; i < len; i++) {
-          pointList.push(new Point(geoPoints[i].x, geoPoints[i].y))
-        }
-        return new MultiPoint(pointList)
-      }
-    } else {
+    if (!geoPoints.length) {
       return null
     }
+    if (len > 1 || (len === 1 && geoParts[0] > 1)) {
+      const pointList = []
+      const count = len > 1 ? Math.min(len, geoPoints.length) : Math.min(geoParts[0], geoPoints.length)
+      for (let i = 0; i < count; i++) {
+        pointList.push(new Point(geoPoints[i].x, geoPoints[i].y))
+      }
+      return pointList.length > 1 ? new MultiPoint(pointList) : new Point(geoPoints[0].x, geoPoints[0].y)
+    }
+    return new Point(geoPoints[0].x, geoPoints[0].y)
   }
 
   /**
@@ -165,33 +168,36 @@ export class ServerGeometry {
     const geoParts = me.parts || []
     const geoPoints = me.points || []
     const len = geoParts.length
-    if (len > 0) {
-      if (len === 1) {
-        const pointList = []
-        for (let i = 0; i < geoParts[0]; i++) {
-          pointList.push(new Point(geoPoints[i].x, geoPoints[i].y))
-        }
-        // 判断线是否闭合，如果闭合，则返回LinearRing，否则返回LineString
-        if (pointList[0].equals(pointList[geoParts[0] - 1])) {
-          return new LinearRing(pointList)
-        } else {
-          return new LineString(pointList)
-        }
-      } else {
-        const lineList = []
-        for (let i = 0; i < len; i++) {
-          const pointList = []
-          for (let j = 0; j < geoParts[i]; j++) {
-            pointList.push(new Point(geoPoints[j].x, geoPoints[j].y))
-          }
-          lineList.push(new LineString(pointList))
-          geoPoints.splice(0, geoParts[i])
-        }
-        return new MultiLineString(lineList)
-      }
-    } else {
+    if (len <= 0 || !geoPoints.length) {
       return null
     }
+    if (len === 1) {
+      const pointList = []
+      const count = Math.min(geoParts[0], geoPoints.length)
+      for (let i = 0; i < count; i++) {
+        pointList.push(new Point(geoPoints[i].x, geoPoints[i].y))
+      }
+      if (!pointList.length) {
+        return null
+      }
+      // 判断线是否闭合，如果闭合，则返回LinearRing，否则返回LineString
+      if (pointList.length > 1 && pointList[0].equals(pointList[pointList.length - 1])) {
+        return new LinearRing(pointList)
+      }
+      return new LineString(pointList)
+    }
+    const lineList = []
+    let pointIndex = 0
+    for (let i = 0; i < len; i++) {
+      const pointList = []
+      const count = Math.max(0, Math.min(geoParts[i], geoPoints.length - pointIndex))
+      for (let j = 0; j < count; j++) {
+        pointList.push(new Point(geoPoints[pointIndex + j].x, geoPoints[pointIndex + j].y))
+      }
+      pointIndex += geoParts[i]
+      lineList.push(new LineString(pointList))
+    }
+    return new MultiLineString(lineList)
   }
 
   /**
@@ -209,33 +215,38 @@ export class ServerGeometry {
     let lineList
     let lineEPS
     const len = geoParts.length
-    if (len > 0) {
-      if (len === 1) {
-        for (i = 0, pointList = []; i < geoParts[0]; i++) {
-          pointList.push(new Point(geoPoints[i].x, geoPoints[i].y, geoPoints[i].type))
-        }
-        // 判断线是否闭合，如果闭合，则返回LinearRing，否则返回LineString
-        if (pointList[0].equals(pointList[geoParts[0] - 1])) {
-          lineEPS = LineString.createLineEPS(pointList)
-          return new LinearRing(lineEPS)
-        } else {
-          lineEPS = LineString.createLineEPS(pointList)
-          return new LineString(lineEPS)
-        }
-      } else {
-        for (i = 0, lineList = []; i < len; i++) {
-          for (j = 0, pointList = []; j < geoParts[i]; j++) {
-            pointList.push(new Point(geoPoints[j].x, geoPoints[j].y))
-          }
-          lineEPS = LineString.createLineEPS(pointList)
-          lineList.push(new LineString(lineEPS))
-          geoPoints.splice(0, geoParts[i])
-        }
-        return new MultiLineString(lineList)
-      }
-    } else {
+    if (len <= 0 || !geoPoints.length) {
       return null
     }
+    if (len === 1) {
+      const count = Math.min(geoParts[0], geoPoints.length)
+      for (i = 0, pointList = []; i < count; i++) {
+        pointList.push(new Point(geoPoints[i].x, geoPoints[i].y, geoPoints[i].type))
+      }
+      if (!pointList.length) {
+        return null
+      }
+      lineEPS = LineString.createLineEPS(pointList)
+      // 判断线是否闭合，如果闭合，则返回LinearRing，否则返回LineString
+      if (pointList.length > 1 && pointList[0].equals(pointList[pointList.length - 1])) {
+        return new LinearRing(lineEPS)
+      }
+      return new LineString(lineEPS)
+    }
+    lineList = []
+    let pointIndex = 0
+    for (i = 0; i < len; i++) {
+      const count = Math.max(0, Math.min(geoParts[i], geoPoints.length - pointIndex))
+      for (j = 0, pointList = []; j < count; j++) {
+        pointList.push(new Point(geoPoints[pointIndex + j].x, geoPoints[pointIndex + j].y))
+      }
+      pointIndex += geoParts[i]
+      if (pointList.length) {
+        lineEPS = LineString.createLineEPS(pointList)
+        lineList.push(new LineString(lineEPS))
+      }
+    }
+    return new MultiLineString(lineList)
   }
 
   /**
@@ -259,7 +270,7 @@ export class ServerGeometry {
     const geoTopo = me.partTopo || []
     const geoPoints = me.points || []
     const len = geoParts.length
-    if (len <= 0) {
+    if (len <= 0 || !geoPoints.length) {
       return null
     }
     let polygonArray = []
@@ -361,7 +372,7 @@ export class ServerGeometry {
     const geoPoints = me.points || []
     const len = geoParts.length
 
-    if (len <= 0) {
+    if (len <= 0 || !geoPoints.length) {
       return null
     }
     let polygonArray = []

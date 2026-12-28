@@ -1,12 +1,12 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { Util } from "../commontypes/Util"
-import { LinearRing } from "../commontypes/geometry/LinearRing"
-import { LineString } from "../commontypes/geometry/LineString"
-import { Collection } from "../commontypes/geometry/Collection"
+import { Util } from "../commontypes/Util.js"
+import { LinearRing } from "../commontypes/geometry/LinearRing.js"
+import { LineString } from "../commontypes/geometry/LineString.js"
+import { Collection } from "../commontypes/geometry/Collection.js"
 
-import { PointWithMeasure } from "./PointWithMeasure"
+import { PointWithMeasure } from "./PointWithMeasure.js"
 
 /**
  * @class Route
@@ -201,12 +201,19 @@ export class Route extends Collection {
             const lineList = []
         if (len > 0) {
             for (let i = 0, pointIndex = 0, pointList = []; i < len; i++) {
-                for (let j = 0; j < geoParts[i]; j++) {
-                    pointList.push(PointWithMeasure.fromJson(geoPoints[pointIndex + j]))
+                const count = Math.max(0, Math.min(geoParts[i], geoPoints.length - pointIndex))
+                for (let j = 0; j < count; j++) {
+                    const point = PointWithMeasure.fromJson(geoPoints[pointIndex + j])
+                    if (point) {
+                        pointList.push(point)
+                    }
                 }
                 pointIndex += geoParts[i]
+                if (!pointList.length) {
+                    continue
+                }
                 // 判断线是否闭合，如果闭合，则返回LinearRing，否则返回LineString
-                if (pointList[0].equals(pointList[geoParts[i] - 1])) {
+                if (pointList.length > 1 && pointList[0].equals(pointList[pointList.length - 1])) {
                     lineList.push(new LinearRing(pointList))
                 } else {
                     lineList.push(new LineString(pointList))

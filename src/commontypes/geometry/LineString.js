@@ -1,8 +1,8 @@
 /* Copyright© 2000 - 2022 SuperMap Software Co.Ltd. All rights reserved.
  * This program are made available under the terms of the Apache License, Version 2.0
  * which accompanies this distribution and is available at http://www.apache.org/licenses/LICENSE-2.0.html. */
-import { Point } from "./Point"
-import { Curve } from "./Curve"
+import { Point } from "./Point.js"
+import { Curve } from "./Curve.js"
 
 /**
  * @class GeometryLineString
